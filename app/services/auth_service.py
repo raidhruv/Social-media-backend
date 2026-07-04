@@ -2,7 +2,13 @@ from app.core.security import hash_password
 from app.models.user import User
 from app.repositories.auth_repository import AuthRepository
 from app.schemas.auth import RegisterRequest, RegisterResponse
+from app.core.exceptions import (
+    EmailAlreadyExistsError,
+    UsernameAlreadyExistsError,
+)
+import logging
 
+logger = logging.getLogger(__name__)
 
 class AuthService:
     def __init__(self, repository: AuthRepository):
@@ -11,10 +17,15 @@ class AuthService:
     def register(self, request: RegisterRequest) -> RegisterResponse:
 
         if self.repository.get_by_email(request.email):
-            raise ValueError("Email already exists.")
+            raise EmailAlreadyExistsError()
 
         if self.repository.get_by_username(request.username):
-            raise ValueError("Username already exists.")
+            raise UsernameAlreadyExistsError()
+
+        logger.info(
+            "Creating account for username='%s'",
+            request.username,
+        )
 
         user = User(
             first_name=request.first_name,
@@ -25,6 +36,11 @@ class AuthService:
         )
 
         self.repository.create(user)
+
+        logger.info(
+            "Account created successfully for username='%s'",
+            request.username,
+        )
 
         return RegisterResponse(
             message="Registration successful. Please verify your email."

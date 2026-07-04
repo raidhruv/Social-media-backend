@@ -1,21 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.db.session import SessionLocal
+from app.dependencies.database import get_db
 from app.repositories.auth_repository import AuthRepository
 from app.schemas.auth import RegisterRequest, RegisterResponse
 from app.services.auth_service import AuthService
+from app.core.exceptions import (
+    EmailAlreadyExistsError,
+    UsernameAlreadyExistsError,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
 
 @router.post(
     "/register",
@@ -32,8 +27,14 @@ def register(
     try:
         return service.register(request)
 
-    except ValueError as e:
+    except EmailAlreadyExistsError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=str(e),
+            detail="Email already exists.",
+        )
+
+    except UsernameAlreadyExistsError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username already exists.",
         )
