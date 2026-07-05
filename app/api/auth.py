@@ -9,7 +9,12 @@ from app.core.exceptions import (
     EmailAlreadyExistsError,
     UsernameAlreadyExistsError,
 )
+from fastapi import Response
 
+from app.schemas.auth import (
+    LoginRequest,
+    LoginResponse,
+)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post(
@@ -38,3 +43,29 @@ def register(
             status_code=status.HTTP_409_CONFLICT,
             detail="Username already exists.",
         )
+    
+@router.post(
+    "/login",
+    response_model=LoginResponse,
+    status_code=status.HTTP_200_OK,
+)
+def login(
+    request: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    repository = AuthRepository(db)
+    service = AuthService(repository)
+
+    login_response, refresh_token = service.login(request)
+
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=False,      # True in production (HTTPS)
+        samesite="lax",
+        max_age=60 * 60 * 24 * 7,
+    )
+
+    return login_response
